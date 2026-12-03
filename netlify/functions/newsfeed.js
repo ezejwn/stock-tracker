@@ -5,7 +5,7 @@
 // 정기 수집은 news-collect.js (30분마다)가 담당합니다.
 
 const { getStore, readArchive, collect, diagnoseKeys } = require("../lib/newsfeed");
-const TOKEN = process.env.NOTE_ADMIN_TOKEN || "";
+const TOKEN = String(process.env.NOTE_ADMIN_TOKEN || "").trim();
 const STALE_MS = 20 * 60e3;
 
 const res = (b, s = 200) => ({
@@ -22,7 +22,7 @@ exports.handler = async function (event) {
   const q = event.queryStringParameters || {};
 
   if (event.httpMethod === "POST") {
-    if (!TOKEN || header(event, "x-admin-token") !== TOKEN) return res({ ok: false, error: "관리 토큰이 맞지 않습니다." }, 401);
+    if (!TOKEN || String(header(event, "x-admin-token") || "").trim() !== TOKEN) return res({ ok: false, error: "관리 토큰이 맞지 않습니다." }, 401);
     const id = String(q.hide || "");
     const arc = await readArchive(store);
     const it = arc.items.find((n) => n.id === id);

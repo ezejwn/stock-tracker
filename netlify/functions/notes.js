@@ -4,7 +4,7 @@
 //   DELETE /.netlify/functions/notes?id=...   삭제 (x-admin-token 필요)
 // 환경변수: NOTE_ADMIN_TOKEN (아무 긴 문자열. 없으면 쓰기 꺼짐)
 
-const TOKEN = process.env.NOTE_ADMIN_TOKEN || "";
+const TOKEN = String(process.env.NOTE_ADMIN_TOKEN || "").trim();
 const TYPES = ["미팅", "IR", "공시", "기사", "메모"];
 const SRCS = ["dis", "co", "ext", "hear", "est"];
 
@@ -16,7 +16,7 @@ const res = (b, s = 200) => ({
 const clean = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").slice(0, n);
 const header = (event, k) => {
   const h = event.headers || {};
-  return h[k] || h[k.toLowerCase()] || "";
+  return String(h[k] || h[k.toLowerCase()] || "").trim();
 };
 
 exports.handler = async function (event) {
@@ -35,7 +35,7 @@ exports.handler = async function (event) {
     return res({ ok: true, admin, writable: !!TOKEN, data: admin ? all : all.filter((e) => e.visibility !== "private") });
   }
   if (!TOKEN) return res({ ok: false, error: "NOTE_ADMIN_TOKEN 환경변수가 없어 쓰기가 꺼져 있습니다." }, 403);
-  if (!admin) return res({ ok: false, error: "관리 토큰이 맞지 않습니다." }, 401);
+  if (!admin) return res({ ok: false, error: `관리 토큰이 맞지 않습니다. (입력 ${header(event, "x-admin-token").length}자 / 서버 ${TOKEN.length}자)` }, 401);
 
   if (event.httpMethod === "POST") {
     let b;
