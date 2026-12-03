@@ -156,6 +156,7 @@
 
   /* ---------- 누적 기록 ---------- */
   let logType = "전체", logQ = "";
+  const fsize = (n) => (!n ? "" : n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + "KB" : (n / 1024 / 1024).toFixed(1) + "MB");
   function logs() {
     const all = [...WEBLOG, ...D.LOG].sort((a, b) => b.date.localeCompare(a.date));
     const types = ["전체", "미팅", "IR", "공시", "기사", "메모"].filter((t) => t === "전체" || all.some((l) => l.type === t));
@@ -169,6 +170,9 @@
           ${l.fromWeb ? `<span class="web">사이트에서 추가</span>${ADMIN ? ` <button class="btn" data-del="${l.id}" style="padding:1px 8px;font-size:11px">삭제</button>` : ""}` : ""}
           ${l.link ? `<a class="small" href="${esc(l.link)}" target="_blank" rel="noopener">링크</a>` : ""}</div>
         ${l.body && l.body.length ? `<ul>${l.body.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>` : ""}
+        ${l.files && l.files.length ? `<div class="att">${l.files.map((f) => l.visibility === "private"
+          ? `<button type="button" data-file="${esc(f.id)}" data-name="${esc(f.name)}">📎 ${esc(f.name)} <span class="muted">${fsize(f.size)}</span></button>`
+          : `<a href="/.netlify/functions/files?id=${encodeURIComponent(f.id)}" target="_blank" rel="noopener">📎 ${esc(f.name)} <span class="muted">${fsize(f.size)}</span></a>`).join("")}</div>` : ""}
       </div>`).join("") : `<p class="muted">해당하는 기록이 없습니다.</p>`;
     header();
   }
@@ -206,17 +210,45 @@
     const token = $("#fToken").value.trim();
     ls.set("token", token);
     const body = { date: $("#fDate").value, type: $("#fType").value, src: $("#fSrc").value, title: $("#fTitle").value, body: $("#fBody").value, link: $("#fLink").value, visibility: $("#fVis").value, openIdx: $("#fOpen").value, openStatus: $("#fOpenSt").value };
+    if (!token) { $("#fMsg").textContent = "실패: 관리 토큰 칸이 비어 있습니다. 토큰 값을 붙여 넣어 주세요."; $("#fToken").focus(); return; }
+    if (!body.title.trim()) { $("#fMsg").textContent = "실패: 제목을 적어 주세요."; $("#fTitle").focus(); return; }
+    const picked = [...($("#fFiles").files || [])];
+    const big = picked.find((f) => f.size > 4 * 1024 * 1024);
+    if (big) { $("#fMsg").textContent = `실패: '${big.name}' 파일이 4MB보다 큽니다.`; return; }
     $("#fMsg").textContent = "저장 중…";
     try {
+      body.files = [];
+      for (let i = 0; i < picked.length; i++) {
+        const f = picked[i];
+        $("#fMsg").textContent = `파일 올리는 중… (${i + 1}/${picked.length}) ${f.name}`;
+        const data = await new Promise((ok, no) => { const rd = new FileReader(); rd.onload = () => ok(String(rd.result).split(",")[1] || ""); rd.onerror = () => no(new Error("파일을 읽지 못했습니다: " + f.name)); rd.readAsDataURL(f); });
+        const fr = await fetch("/.netlify/functions/files", { method: "POST", headers: { "content-type": "application/json", "x-admin-token": token }, body: JSON.stringify({ name: f.name, type: f.type, data, private: body.visibility === "private" }) });
+        const fj = await fr.json().catch(() => ({ ok: false, error: "파일 업로드 실패 (" + fr.status + ")" }));
+        if (!fj.ok) throw new Error(fj.error);
+        body.files.push(fj.file);
+      }
+      $("#fMsg").textContent = "저장 중…";
       const r = await fetch("/.netlify/functions/notes", { method: "POST", headers: { "content-type": "application/json", "x-admin-token": token }, body: JSON.stringify(body) });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error);
-      $("#fTitle").value = ""; $("#fBody").value = ""; $("#fLink").value = ""; $("#fOpen").value = "";
+      $("#fTitle").value = ""; $("#fBody").value = ""; $("#fLink").value = ""; $("#fOpen").value = ""; $("#fFiles").value = "";
       $("#fMsg").textContent = "저장했습니다.";
       await loadWebLog();
     } catch (e) { $("#fMsg").textContent = "실패: " + e.message; }
   });
   $("#logList").addEventListener("click", async (e) => {
+    const fb = e.target.closest && e.target.closest("[data-file]");
+    if (fb) {
+      // 비공개 첨부: 토큰을 실어 받아서 새 창으로 열기
+      const w = window.open("", "_blank");
+      try {
+        const r = await fetch("/.netlify/functions/files?id=" + encodeURIComponent(fb.dataset.file), { headers: { "x-admin-token": ls.get("token", "") } });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "열 수 없습니다");
+        const url = URL.createObjectURL(await r.blob());
+        if (w) w.location = url; else { const a = document.createElement("a"); a.href = url; a.download = fb.dataset.name || "file"; a.click(); }
+      } catch (err) { if (w) w.close(); alert("파일 열기 실패: " + err.message); }
+      return;
+    }
     const id = e.target.dataset && e.target.dataset.del; if (!id) return;
     if (!confirm("이 기록을 삭제할까요?")) return;
     await fetch("/.netlify/functions/notes?id=" + encodeURIComponent(id), { method: "DELETE", headers: { "x-admin-token": ls.get("token", "") } });

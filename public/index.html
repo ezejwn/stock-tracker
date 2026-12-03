@@ -153,6 +153,11 @@ footer{padding:30px 0 60px;color:var(--ink3);font-size:12px}
 .addform input,.addform select,.addform textarea{padding:7px 9px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13.5px;background:#fff}
 .addform textarea{grid-column:1/-1;min-height:110px}
 .addform .full{grid-column:1/-1}
+.addform .fileline{font-size:12.5px;color:var(--ink3);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.addform .fileline input{border:1px dashed var(--line);background:#fafafa}
+.log .att{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.log .att a,.log .att button{font-size:12px;padding:2px 9px;border:1px solid var(--line);border-radius:999px;background:#fff;color:inherit;text-decoration:none;cursor:pointer;font-family:inherit}
+.log .att a:hover,.log .att button:hover{background:#f3f4f6}
 .cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
 .cols3 h3{margin-top:0}
 .cols3 ul{margin:0;padding-left:18px;font-size:14px}
@@ -543,6 +548,9 @@ details.box summary{cursor:pointer;font-weight:600;font-size:14px}
         <input id="fTitle" placeholder="제목 (예: 3Q26 실적 발표 후 통화)">
         <textarea id="fBody" placeholder="내용 — 한 줄에 하나씩 적으면 항목으로 나뉩니다"></textarea>
         <input id="fLink" class="full" placeholder="링크 (선택)">
+        <label class="full fileline">📎 파일 첨부 (선택 · 여러 개 가능 · 파일당 4MB까지)
+          <input type="file" id="fFiles" multiple>
+        </label>
         <select id="fOpen" class="full"></select>
         <select id="fOpenSt" style="display:none"><option value="일부">일부 확인</option><option value="확인">확인 완료</option><option value="미확인">아직 미확인</option></select>
         <select id="fVis"><option value="public">공개</option><option value="private">비공개</option></select>
